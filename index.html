@@ -120,6 +120,25 @@ textarea:focus-visible,input:focus-visible,a:focus-visible,button:focus-visible,
 .okuyucu article img{max-width:100%;height:auto}
 .okuyucu article th{background:var(--yuzey2)}
 .okuyucu article figure{margin:14px 0}
+/* telefonda tablolar: dar ekranda her satır bir kart olur, sütun adı her değerin önünde yazar (yan kayma ve ezilme yok) */
+@media (max-width:640px){
+  .okuyucu article table.kartli, .okuyucu article table.kartli tbody{display:block !important;width:100% !important;border:0}
+  .okuyucu article table.kartli thead{display:none}
+  .okuyucu article table.kartli tr{display:block;border:1px solid var(--cizgi);border-radius:12px;padding:6px 10px;margin:0 0 10px;background:var(--yuzey)}
+  .okuyucu article table.kartli td{display:block;border:0;padding:3px 0}
+  .okuyucu article table.kartli td::before{content:attr(data-etiket);display:block;font-size:11px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--soluk)}
+  .okuyucu article table.kartli td:first-child{font-weight:700}
+}
+.okuyucu article h1{line-height:1.25;overflow-wrap:break-word}
+.okuyucu article li{margin:3px 0}
+.okuyucu article blockquote{margin:10px 0;padding:8px 12px;border-left:3px solid var(--turkuaz);background:var(--yuzey2);border-radius:10px}
+/* 🎨 Defne galerisi */
+.galeri{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.galeri .g{display:flex;flex-direction:column;gap:6px;background:var(--yuzey);border:1px solid var(--cizgi);border-radius:14px;padding:8px}
+.galeri .g img{width:100%;height:auto;border-radius:10px;display:block;background:var(--yuzey2)}
+.galeri .g .yer{aspect-ratio:4/5;display:grid;place-items:center;font-size:13px;color:var(--soluk);background:var(--yuzey2);border-radius:10px;text-align:center;padding:6px}
+.galeri .g .hikaye{aspect-ratio:9/16}
+.galeri .g button{font-size:13px;padding:7px 10px}
 .pdf-alan{margin:28px 0 8px;padding-top:14px;border-top:1px solid var(--cizgi);display:flex;flex-direction:column;gap:6px}
 @media print{@page{size:A4;margin:12mm 0}
   html, body.pdf-yazdir, body.pdf-yazdir *{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important}
@@ -177,6 +196,7 @@ textarea:focus-visible,input:focus-visible,a:focus-visible,button:focus-visible,
   <section class="liste" aria-labelledby="fBaslik"><h2 id="fBaslik">🔔 Fırsatlar</h2><div class="liste" id="firsatlar"></div></section>
   <section class="liste" aria-labelledby="hBaslik"><h2 id="hBaslik">💡 Bu ayın fırsatları</h2><div class="liste" id="havuz"></div></section>
   <section class="liste" aria-labelledby="eBaslik"><h2 id="eBaslik">👥 Ekip</h2><div class="liste" id="ekip"></div></section>
+  <section class="liste" aria-labelledby="dBaslik"><h2 id="dBaslik">🎨 Defne'nin post görselleri</h2><div class="liste" id="defnePaket"></div></section>
   <section class="liste isler" aria-labelledby="iBaslik"><h2 id="iBaslik">📋 Telefondan verilen işler</h2><div class="liste" id="isler"></div></section>
   <button class="hap ikincil kucuk" id="kilitle" style="align-self:center">Bu cihazda kilitle</button>
 </main>
@@ -282,11 +302,26 @@ textarea:focus-visible,input:focus-visible,a:focus-visible,button:focus-visible,
   /* ---------- görünüm ---------- */
   function isLinki(baslik){ return depo ? depo + "/issues/new?title=" + encodeURIComponent(baslik) : "#"; }
   function tarihYaz(iso){ if (!iso) return ""; const d = new Date(iso); if (isNaN(d)) return iso; return d.toLocaleString("tr-TR", {day:"numeric", month:"short", hour:"2-digit", minute:"2-digit"}); }
+  // "reports/x/../../a/b.png" gibi göreli yolları ofis köküne göre sadeleştirir
+  function yolBirlestir(dizin, s){
+    const p = (dizin ? dizin + "/" : "") + String(s || "").replace(/^\.\//, ""), cik = [];
+    p.split("/").forEach(x => { if (x === "..") cik.pop(); else if (x && x !== ".") cik.push(x); });
+    return cik.join("/");
+  }
+  const gorselHaritasi = () => { const d = (veri && veri.durum) || {}; return d.gorseller || d.aryaGorseller || {}; };
   function mdHtml(md, dizin){
     if (window.marked && window.DOMPurify) { const k = document.createElement("div"); k.innerHTML = DOMPurify.sanitize(marked.parse(md || "")); k.querySelectorAll("a").forEach(a => { a.target = "_blank"; a.rel = "noopener noreferrer"; });
-      // ARYA konsept görselleri: şifreli küçük kopyası varsa sonra indirilip çözülür (gorselleriYukle), yoksa not
+      // telefonda tablolar kart olur: her hücreye sütun adı yazılır
+      k.querySelectorAll("table").forEach(t => { const bas = [...t.querySelectorAll("thead th")].map(th => th.textContent.trim()); if (!bas.length) return;
+        t.classList.add("kartli"); t.querySelectorAll("tbody tr").forEach(tr => [...tr.children].forEach((td, i) => td.setAttribute("data-etiket", bas[i] || ""))); });
+      // bilgisayardaki (localhost) bağlantılar: Defne paketi ise telefondaki galeriye, değilse "bilgisayarda" notuna dönüşür
+      k.querySelectorAll('a[href*="localhost"], a[href*="127.0.0.1"]').forEach(a => { const m = a.getAttribute("href").match(/defne-gorseller\/([^/?#]+)/);
+        const pk = m && (((veri || {}).durum || {}).defnePaketleri || []).find(x => x.klasor === m[1]);
+        if (pk) { const b = document.createElement("button"); b.type = "button"; b.className = "hap ana"; b.dataset.paket = pk.klasor; b.textContent = "🎨 Görselleri telefonda aç"; a.replaceWith(b); }
+        else { const s = document.createElement("span"); s.className = "not"; s.textContent = a.textContent + " (bilgisayarda)"; a.replaceWith(s); } });
+      // konsept görselleri (ARYA, Mira panoları…): şifreli küçük kopyası varsa sonra indirilip çözülür (gorselleriYukle), yoksa not
       k.querySelectorAll("img").forEach(img => { const s = img.getAttribute("src") || ""; if (/^(https?:|data:)/i.test(s)) return;
-        const rel = dizin ? (dizin + "/" + s.replace(/^\.\//, "")) : "", ad = ((veri && veri.durum && veri.durum.aryaGorseller) || {})[rel];
+        const rel = yolBirlestir(dizin, s), ad = gorselHaritasi()[rel];
         if (ad) { const fg = document.createElement("figure"); fg.className = "sifreli-gorsel"; fg.dataset.dosya = ad; fg.dataset.alt = img.getAttribute("alt") || s; fg.textContent = "🖼 Görsel yükleniyor…"; img.replaceWith(fg); return; }
         const e = document.createElement("p"); e.className = "not"; e.textContent = `🖼 ${img.getAttribute("alt") || s}: bu görsel telefona henüz gönderilmedi (bilgisayardaki panelde görünür).`; img.replaceWith(e); });
       return k.innerHTML; }
@@ -319,7 +354,7 @@ textarea:focus-visible,input:focus-visible,a:focus-visible,button:focus-visible,
     requestAnimationFrame(() => { $("#gmDevam").hidden = oz.scrollHeight <= oz.clientHeight + 2; $("#gmDevam").textContent = "Devamı"; });
     const f = v.firsatlar || [];
     $("#firsatlar").innerHTML = f.length ? f.map(x => `<div class="firsat"><span class="rozet">${esc(tarihYaz(x.tarih) || x.tarih)}</span><span class="kim">${esc(x.kimden)}</span><span class="metin">${esc(x.metin)}${x.link ? ` <a href="${esc(x.link)}" target="_blank" rel="noopener">aç</a>` : ""}</span></div>`).join("") : `<div class="bos">Şu an fırsat yok.</div>`;
-    havuzCiz(v);
+    havuzCiz(v); defneCiz(v);
     const c = v.calisanlar || [];
     $("#ekip").innerHTML = c.length ? c.map(k => `
       <details class="kart"><summary>
@@ -451,7 +486,50 @@ textarea:focus-visible,input:focus-visible,a:focus-visible,button:focus-visible,
     $("#okIcerik").innerHTML = r && r.icerik ? mdHtml(r.icerik, dz) + pdfAlani() : "<p>Rapor metni bulunamadı.</p>";
     pdfBagla(`${k.kod || kod}-${k.isim || ""}-${k.sonRapor ? k.sonRapor.tarih : ""}`);
     gorselleriYukle($("#okIcerik"));
+    $("#okIcerik").querySelectorAll("[data-paket]").forEach(b => b.addEventListener("click", () => paketAc(b.dataset.paket)));
     ok.hidden = false; $("#okIcerik").scrollTop = 0; $("#okKapat").focus();
+  }
+  /* ---------- 🎨 Defne galerisi: şifreli SVG kareler, telefonda JPG olarak kaydedilir ---------- */
+  function defneCiz(v){
+    const el = $("#defnePaket"), p = v.defnePaketleri || [];
+    el.innerHTML = p.length ? p.map(x => `<button class="satir" data-paket="${esc(x.klasor)}" style="text-align:left;width:100%;cursor:pointer;font:inherit;color:inherit"><span class="no">${esc(x.klasor.slice(5, 10).split("-").reverse().join("."))}</span><span class="baslik">${esc(x.baslik)}</span><span class="durum d-hazir">${(x.gorseller || []).length} görsel</span></button>`).join("")
+      : `<div class="bos">Henüz post görseli yok.</div>`;
+    el.querySelectorAll("[data-paket]").forEach(b => b.addEventListener("click", () => paketAc(b.dataset.paket)));
+  }
+  const cozulmus = new Map();   // dosya → data: adresi (oturum boyunca)
+  async function gorselGetir(dosya){
+    if (cozulmus.has(dosya)) return cozulmus.get(dosya);
+    const r = await fetch(dosya, {cache:"force-cache"}); if (!r.ok) throw new Error("yok");
+    const g = await coz(await r.json(), b64(anahtar.bitler)), url = "data:" + g.t + ";base64," + g.b;
+    cozulmus.set(dosya, url); return url;
+  }
+  // SVG ya da görseli tuvale çizip JPG dosyası yapar (Instagram'a yüklemeye hazır)
+  async function jpgYap(url, ad){
+    const img = new Image(); img.src = url; await img.decode();
+    const w = img.naturalWidth || 1080, h = img.naturalHeight || 1350, o = Math.max(1, 1080 / w);
+    const c = document.createElement("canvas"); c.width = Math.round(w * o); c.height = Math.round(h * o);
+    const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+    const blob = await new Promise(ok => c.toBlob(ok, "image/jpeg", 0.93));
+    return new File([blob], ad + ".jpg", {type:"image/jpeg"});
+  }
+  async function paketAc(klasor){
+    const p = (((veri || {}).durum || {}).defnePaketleri || []).find(x => x.klasor === klasor); if (!p) return;
+    const harita = gorselHaritasi();
+    $("#okBaslik").textContent = `🎨 ${p.baslik}`;
+    $("#okIcerik").innerHTML = `<p class="not">Taslak; kullanıcı onayı olmadan paylaşılmaz. Her görseli JPG olarak kaydedip Instagram'a yükleyebilirsin.</p>
+      <div class="galeri">${(p.gorseller || []).map(g => `<div class="g"><div class="yer ${g.hikaye ? "hikaye" : ""}" data-dosya="${esc(harita[g.yol] || "")}" data-ad="${esc(p.klasor + "-" + g.ad)}">🖼 ${esc(g.ad)} yükleniyor…</div><button type="button" class="hap ikincil" disabled>💾 JPG kaydet</button></div>`).join("")}</div>`;
+    ok.hidden = false; $("#okIcerik").scrollTop = 0;
+    for (const yer of $("#okIcerik").querySelectorAll(".yer")) {
+      const b = yer.nextElementSibling;
+      try {
+        if (!yer.dataset.dosya) throw new Error("yok");
+        const url = await gorselGetir(yer.dataset.dosya), img = document.createElement("img"); img.src = url; img.alt = yer.dataset.ad;
+        yer.replaceWith(img); b.disabled = false;
+        b.addEventListener("click", async () => { b.disabled = true; b.textContent = "Hazırlanıyor…";
+          try { await paylasVeyaKaydet(await jpgYap(url, img.alt)); } catch (e) { alert("Kaydedilemedi: " + (e.message || e)); }
+          b.textContent = "💾 JPG kaydet"; b.disabled = false; });
+      } catch (e) { yer.textContent = "Bu görsel telefona henüz ulaşmadı; birkaç dakika sonra Yenile."; }
+    }
   }
   $("#okKapat").addEventListener("click", () => { ok.hidden = true; });
   document.addEventListener("keydown", e => { if (e.key === "Escape") ok.hidden = true; });
