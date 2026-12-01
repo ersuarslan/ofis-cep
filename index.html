@@ -125,8 +125,10 @@ textarea:focus-visible,input:focus-visible,a:focus-visible,button:focus-visible,
   .okuyucu article table.kartli, .okuyucu article table.kartli tbody{display:block !important;width:100% !important;border:0}
   .okuyucu article table.kartli thead{display:none}
   .okuyucu article table.kartli tr{display:block;border:1px solid var(--cizgi);border-radius:12px;padding:6px 10px;margin:0 0 10px;background:var(--yuzey)}
-  .okuyucu article table.kartli td{display:block;border:0;padding:3px 0}
-  .okuyucu article table.kartli td::before{content:attr(data-etiket);display:block;font-size:11px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--soluk)}
+  .okuyucu article table.kartli td{display:flex;gap:10px;border:0;border-bottom:1px dashed var(--cizgi);padding:5px 0;min-width:0}
+  .okuyucu article table.kartli td:last-child{border-bottom:0}
+  .okuyucu article table.kartli td::before{content:attr(data-etiket);flex:0 0 34%;font-size:12px;font-weight:700;color:var(--soluk);overflow-wrap:break-word}
+  .okuyucu article table.kartli td > .deger{min-width:0;flex:1}
   .okuyucu article table.kartli td:first-child{font-weight:700}
 }
 .okuyucu article h1{line-height:1.25;overflow-wrap:break-word}
@@ -196,7 +198,7 @@ textarea:focus-visible,input:focus-visible,a:focus-visible,button:focus-visible,
   <section class="liste" aria-labelledby="fBaslik"><h2 id="fBaslik">🔔 Fırsatlar</h2><div class="liste" id="firsatlar"></div></section>
   <section class="liste" aria-labelledby="hBaslik"><h2 id="hBaslik">💡 Bu ayın fırsatları</h2><div class="liste" id="havuz"></div></section>
   <section class="liste" aria-labelledby="eBaslik"><h2 id="eBaslik">👥 Ekip</h2><div class="liste" id="ekip"></div></section>
-  <section class="liste" aria-labelledby="dBaslik"><h2 id="dBaslik">🎨 Defne'nin post görselleri</h2><div class="liste" id="defnePaket"></div></section>
+  <section class="liste isler" aria-labelledby="dBaslik"><h2 id="dBaslik">🎨 Defne'nin post görselleri</h2><div class="liste" id="defnePaket"></div></section>
   <section class="liste isler" aria-labelledby="iBaslik"><h2 id="iBaslik">📋 Telefondan verilen işler</h2><div class="liste" id="isler"></div></section>
   <button class="hap ikincil kucuk" id="kilitle" style="align-self:center">Bu cihazda kilitle</button>
 </main>
@@ -313,7 +315,8 @@ textarea:focus-visible,input:focus-visible,a:focus-visible,button:focus-visible,
     if (window.marked && window.DOMPurify) { const k = document.createElement("div"); k.innerHTML = DOMPurify.sanitize(marked.parse(md || "")); k.querySelectorAll("a").forEach(a => { a.target = "_blank"; a.rel = "noopener noreferrer"; });
       // telefonda tablolar kart olur: her hücreye sütun adı yazılır
       k.querySelectorAll("table").forEach(t => { const bas = [...t.querySelectorAll("thead th")].map(th => th.textContent.trim()); if (!bas.length) return;
-        t.classList.add("kartli"); t.querySelectorAll("tbody tr").forEach(tr => [...tr.children].forEach((td, i) => td.setAttribute("data-etiket", bas[i] || ""))); });
+        t.classList.add("kartli"); t.querySelectorAll("tbody tr").forEach(tr => [...tr.children].forEach((td, i) => { td.setAttribute("data-etiket", bas[i] || "");
+          const s = document.createElement("span"); s.className = "deger"; while (td.firstChild) s.appendChild(td.firstChild); td.appendChild(s); })); });
       // bilgisayardaki (localhost) bağlantılar: Defne paketi ise telefondaki galeriye, değilse "bilgisayarda" notuna dönüşür
       k.querySelectorAll('a[href*="localhost"], a[href*="127.0.0.1"]').forEach(a => { const m = a.getAttribute("href").match(/defne-gorseller\/([^/?#]+)/);
         const pk = m && (((veri || {}).durum || {}).defnePaketleri || []).find(x => x.klasor === m[1]);
@@ -492,9 +495,10 @@ textarea:focus-visible,input:focus-visible,a:focus-visible,button:focus-visible,
   /* ---------- 🎨 Defne galerisi: şifreli SVG kareler, telefonda JPG olarak kaydedilir ---------- */
   function defneCiz(v){
     const el = $("#defnePaket"), p = v.defnePaketleri || [];
-    el.innerHTML = p.length ? p.map(x => `<button class="satir" data-paket="${esc(x.klasor)}" style="text-align:left;width:100%;cursor:pointer;font:inherit;color:inherit"><span class="no">${esc(x.klasor.slice(5, 10).split("-").reverse().join("."))}</span><span class="baslik">${esc(x.baslik)}</span><span class="durum d-hazir">${(x.gorseller || []).length} görsel</span></button>`).join("")
+    const ad = b => String(b || "").replace(/^Defne\s*·\s*/i, "").replace(/\d{4}-\d{2}-\d{2}/g, "").split("·").map(s => s.trim()).filter(Boolean).join(" · ") || "Post paketi";
+    el.innerHTML = p.length ? p.map(x => `<a class="satir" href="#" role="button" data-paket="${esc(x.klasor)}"><span class="no">${esc(x.klasor.slice(5, 10).split("-").reverse().join("."))}</span><span class="baslik">${esc(ad(x.baslik))}</span><span class="durum d-tamam">${(x.gorseller || []).length} görsel</span></a>`).join("")
       : `<div class="bos">Henüz post görseli yok.</div>`;
-    el.querySelectorAll("[data-paket]").forEach(b => b.addEventListener("click", () => paketAc(b.dataset.paket)));
+    el.querySelectorAll("[data-paket]").forEach(b => b.addEventListener("click", e => { e.preventDefault(); paketAc(b.dataset.paket); }));
   }
   const cozulmus = new Map();   // dosya → data: adresi (oturum boyunca)
   async function gorselGetir(dosya){
